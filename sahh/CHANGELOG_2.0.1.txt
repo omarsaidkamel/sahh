@@ -1,0 +1,5 @@
+Sahh 2.0.1
+- Windows build launcher now maps the project to a temporary short drive path.
+- Prevents MSBuild MAX_PATH failures in plugins such as screen_retriever_windows.
+- Clears path-sensitive build caches before the Windows build.
+- No change to macOS or Linux behavior.

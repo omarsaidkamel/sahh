@@ -1,0 +1,22 @@
+name: smart_keyboard_windows
+description: Native desktop keyboard bridge for Sahh on Windows, macOS, and Linux.
+version: 2.0.0
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: '>=3.19.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      windows:
+        pluginClass: SmartKeyboardWindowsPluginCApi
+      macos:
+        pluginClass: SmartKeyboardWindowsPlugin
+      linux:
+        pluginClass: SmartKeyboardWindowsPlugin

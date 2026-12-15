@@ -1,0 +1,26 @@
+HISTORICAL REPORT: supplied with the original project. This is not verification of the current release; see ../docs/VERIFICATION.md.
+
+صَحِّح 2.0 — تقرير مراجعة النسخة متعددة الأنظمة
+=================================================
+
+تمت مراجعة بنية المشروع على مستوى المصدر قبل التسليم:
+
+[OK] pubspec.yaml صالح YAML.
+[OK] pubspec الخاص بالـ native plugin صالح YAML.
+[OK] GitHub Actions workflow صالح YAML.
+[OK] ملفات Dart الأساسية متوازنة الأقواس/الأقواس الدائرية والمربعة.
+[OK] ملف Swift الخاص بـ macOS اجتاز swiftc -frontend -parse بنجاح.
+[OK] ملفات Bash/macOS command اجتازت bash -n.
+[OK] Linux plugin يتبع اسم التسجيل الذي يولده Flutter ويصدّر دالة التسجيل visibility(default).
+[OK] Windows plugin المستقر من النسخة التي عملت سابقًا بقي داخل المشروع.
+[OK] اسم التطبيق الظاهر: صَحِّح.
+[OK] نفس محرك تحويل Arabic <-> English ونفس واجهة Flutter مشتركان بين الأنظمة.
+
+نطاق المنصات:
+- Windows: المراقبة التلقائية + التصحيح السريع + النص المحدد + المحول اليدوي.
+- macOS: المراقبة التلقائية بعد منح Accessibility/Input Monitoring + التصحيح السريع + النص المحدد + المحول اليدوي.
+- Linux/X11: تشغيل التطبيق + اختصار النص المحدد + المحول اليدوي. المراقبة التلقائية غير مفعلة في 2.0.
+- Linux/Wayland: الواجهة والمحول اليدوي يعملان، أما القراءة/الحقن العالمي للكيبورد فمقيدان بطبيعة Wayland.
+
+ملاحظة مهمة:
+بيئة إعداد الملف الحالية ليست جهاز macOS ولا تملك Flutter Linux desktop toolchain الكامل، لذلك تم إجراء مراجعة مصدرية/نحوية، وليس Build فعليًا لـ macOS وLinux هنا. أضيفت سكربتات تجهيز وبناء لكل نظام، وكذلك GitHub Actions jobs للأنظمة الثلاثة لإجراء build على runners الأصلية لكل نظام.

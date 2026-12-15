@@ -1,0 +1,34 @@
+name: smart_language
+description: Arabic-first cross-platform desktop keyboard layout correction assistant.
+publish_to: 'none'
+version: 2.0.1+21
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  hotkey_manager: 0.2.3
+  launch_at_startup: 0.5.1
+  local_notifier: 0.1.6
+  tray_manager: 0.5.0
+  window_manager: 0.5.1
+  smart_keyboard_windows:
+    path: packages/smart_keyboard_windows
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/app_icon.png
+    - assets/tray_icon.ico
+    - assets/tray_icon.png
+
+# Preserve the existing hotkey API while fixing missing-key handling on Linux.
+dependency_overrides:
+  hotkey_manager_linux:
+    path: packages/hotkey_manager_linux

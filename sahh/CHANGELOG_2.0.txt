@@ -1,0 +1,11 @@
+Sahh / صَحِّح 2.0.1 - Cross-Platform Desktop
+
+- One Flutter codebase for Windows, macOS and Linux.
+- Windows: keeps the proven native low-level keyboard correction engine.
+- macOS: adds native CGEvent/TIS keyboard monitoring and correction.
+- macOS: requests Accessibility permission on first monitoring attempt.
+- Linux/X11: selected-text correction using X11/XTest + GTK clipboard.
+- Linux/Wayland: safe manual-converter mode because Wayland blocks generic global keystroke injection/monitoring.
+- Platform-aware tray icons, settings paths, startup logs and status messages.
+- Same Arabic name: صَحِّح.
+- Same icon-only visual identity.

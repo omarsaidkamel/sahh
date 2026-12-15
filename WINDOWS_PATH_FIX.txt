@@ -1,0 +1,10 @@
+WINDOWS PATH FIX
+================
+Run RUN_WINDOWS.bat from this folder.
+It automatically maps the Flutter project to a short temporary drive letter
+before building, which avoids the legacy MSBuild 260-character path limit.
+
+You do NOT need to move the project out of Downloads.
+The temporary drive mapping is removed after the script finishes.
+
+Alternative manual solution: extract the project to C:\Sahh.

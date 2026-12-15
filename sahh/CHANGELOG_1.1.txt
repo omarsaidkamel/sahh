@@ -1,0 +1,13 @@
+Sahh 1.1.0
+- New Arabic brand and generated icon.
+- Redesigned desktop UI.
+- Active suggestion preview with accept/copy/reject/ignore actions.
+- Selected-text correction via Ctrl+Alt+Space.
+- Recent local history with clear/disable controls.
+- User-defined ignored terms.
+- Careful/Balanced/Arabic-first suggestion modes.
+- Temporary 10-minute suggestion pause.
+- Expanded tray menu and shortcut help.
+- Manual converter improvements.
+- Kept Dart SDK compatibility with Dart 3.8.1.
+- Kept the stable Windows plugin registration fix from 1.0.7.
