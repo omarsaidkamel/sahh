@@ -66,3 +66,7 @@ flutter build linux --release --no-pub
 المشروع مفتوح المصدر بترخيص [MIT](LICENSE). تراخيص حزم Flutter الخارجية محفوظة في إشعارات التراخيص المضمّنة مع التطبيق.
 
 تتضمن الحزم مجلد `licenses` لتراخيص Flutter ومحركه. ملفات Microsoft Visual C++ المصاحبة لنسخة Windows تخضع لترخيص Microsoft الخاص بها؛ ترخيص MIT يخص كود صحح.
+
+## نتائج اختبار الإصدار
+
+[تقرير اختبار Windows وLinux بالعربية](docs/TEST_REPORT_AR.md) · [التفاصيل والأدلة الفنية](docs/VERIFICATION.md).

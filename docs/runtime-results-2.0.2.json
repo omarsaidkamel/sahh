@@ -1,0 +1,70 @@
+{
+  "release": "v2.0.2",
+  "sourceCommit": "389ec3038a1d2f204c4ef4cf44105407840dd10a",
+  "run": "https://github.com/omarsaidkamel/sahh/actions/runs/49742397584",
+  "windows": {
+    "tag": "v2.0.2",
+    "os": "Microsoft Windows NT 10.0.20348.0",
+    "sdkInstalledByTest": false,
+    "publishedChecksumVerified": true,
+    "archiveSha256": "25a321219be1e51feee45f74488327e9b75f221e31d28cec3ce9d735cc7a2006",
+    "executable": "D:\\a\\sahh\\sahh\\runtime-results\\windows\\extracted\\Sahh\\smart_language.exe",
+    "started": true,
+    "firstFrameWindowVisible": true,
+    "runtimeLibrariesAppLocal": true,
+    "applicationErrors": [],
+    "selectedTextCorrectionBothDirections": true,
+    "emptySelectionSafe": true,
+    "passed": true
+  },
+  "linux": {
+    "22.04": [
+      {
+        "label": "deb",
+        "sdkAbsent": true,
+        "networkDisabled": true,
+        "startup": true,
+        "manualConversionAndCopy": true,
+        "reverseConversion": true,
+        "x11SelectedTextCorrection": true,
+        "emptySelectionPreservesClipboard": true,
+        "passed": true
+      },
+      {
+        "label": "portable",
+        "sdkAbsent": true,
+        "networkDisabled": true,
+        "startup": true,
+        "manualConversionAndCopy": true,
+        "reverseConversion": true,
+        "x11SelectedTextCorrection": true,
+        "emptySelectionPreservesClipboard": true,
+        "passed": true
+      }
+    ],
+    "24.04": [
+      {
+        "label": "deb",
+        "sdkAbsent": true,
+        "networkDisabled": true,
+        "startup": true,
+        "manualConversionAndCopy": true,
+        "reverseConversion": true,
+        "x11SelectedTextCorrection": true,
+        "emptySelectionPreservesClipboard": true,
+        "passed": true
+      },
+      {
+        "label": "portable",
+        "sdkAbsent": true,
+        "networkDisabled": true,
+        "startup": true,
+        "manualConversionAndCopy": true,
+        "reverseConversion": true,
+        "x11SelectedTextCorrection": true,
+        "emptySelectionPreservesClipboard": true,
+        "passed": true
+      }
+    ]
+  }
+}
