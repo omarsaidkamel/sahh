@@ -1,0 +1,41 @@
+name: Test published packages without Flutter
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release to test
+        default: v2.0.1
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/clean-runtime.yml
+      - scripts/test-windows-runtime.ps1
+
+permissions:
+  contents: read
+
+jobs:
+  windows-runtime:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run published Windows binary without installing Flutter
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || 'v2.0.1' }}
+        run: ./scripts/test-windows-runtime.ps1 -Tag $env:RELEASE_TAG
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-runtime-evidence
+          path: |
+            runtime-results/windows/*.json
+            runtime-results/windows/*.log
+            runtime-results/windows/*.png
+          if-no-files-found: error
