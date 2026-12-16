@@ -4,3 +4,4 @@ Sahh 2.0.2
 - Wait for shortcut modifiers to be released and cancel if the focused window changes.
 - Guard clipboard writes and paste against independent clipboard updates.
 - Gate releases on separate Windows and clean Linux packaged-runtime tests without the Flutter SDK.
+- Keep the Windows message loop responsive while copying and correcting selected text.

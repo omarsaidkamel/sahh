@@ -326,15 +326,7 @@ std::wstring ConvertArabicTextToEnglish(const std::wstring& value) {
 bool ReadClipboardUnicodeText(std::wstring* value) {
   if (!value) return false;
   value->clear();
-  bool opened = false;
-  for (int attempt = 0; attempt < 8; ++attempt) {
-    if (OpenClipboard(nullptr)) {
-      opened = true;
-      break;
-    }
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-  }
-  if (!opened) return false;
+  if (!OpenClipboard(nullptr)) return false;
   HANDLE handle = GetClipboardData(CF_UNICODETEXT);
   if (!handle) {
     CloseClipboard();
@@ -432,6 +424,7 @@ SmartKeyboardWindowsPlugin::SmartKeyboardWindowsPlugin() {
 }
 
 SmartKeyboardWindowsPlugin::~SmartKeyboardWindowsPlugin() {
+  FinishSelectionCorrection(false);
   StopMonitoring();
   if (instance_ == this) instance_ = nullptr;
 }
@@ -455,7 +448,7 @@ void SmartKeyboardWindowsPlugin::HandleMethodCall(
   } else if (method == "fixLastToken") {
     result->Success(flutter::EncodableValue(FixLastToken()));
   } else if (method == "fixSelectedText") {
-    result->Success(flutter::EncodableValue(FixSelectedText()));
+    FixSelectedText(std::move(result));
   } else {
     result->NotImplemented();
   }
@@ -780,74 +773,126 @@ bool SmartKeyboardWindowsPlugin::FixLastToken() {
 
 
 
-bool SmartKeyboardWindowsPlugin::FixSelectedText() {
-  HWND target_window = GetForegroundWindow();
-  if (!target_window || !IsWindow(target_window)) return false;
-
+// Keep the platform message loop running: our low-level keyboard hook executes
+// on this thread, including the shortcut releases and injected Ctrl+C events.
+// Sleeping here prevents those events from reaching the selected application.
+void SmartKeyboardWindowsPlugin::FixSelectedText(
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  HWND target = GetForegroundWindow();
   DWORD process_id = 0;
-  GetWindowThreadProcessId(target_window, &process_id);
-  if (process_id == GetCurrentProcessId()) return false;
-
-  // This method is normally triggered by Ctrl+Alt+Space. Wait briefly for the
-  // user to release the shortcut modifiers; otherwise Windows could interpret
-  // our injected Ctrl+C as Ctrl+Alt+C.
-  for (int attempt = 0; attempt < 35; ++attempt) {
-    const bool ctrl_down = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-    const bool alt_down = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
-    const bool shift_down = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-    if (!ctrl_down && !alt_down && !shift_down) break;
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  DWORD target_thread = GetWindowThreadProcessId(target, &process_id);
+  GUITHREADINFO info{};
+  info.cbSize = sizeof(info);
+  if (selection_correction_ || !target || !IsWindow(target) ||
+      process_id == GetCurrentProcessId() || !target_thread ||
+      !GetGUIThreadInfo(target_thread, &info) || !info.hwndFocus) {
+    result->Success(flutter::EncodableValue(false));
+    return;
   }
-  if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0 ||
-      (GetAsyncKeyState(VK_MENU) & 0x8000) != 0) {
-    return false;
+  auto pending = std::make_unique<SelectionCorrection>();
+  pending->target = target;
+  pending->focus = info.hwndFocus;
+  pending->deadline = GetTickCount64() + 2000;
+  pending->result = std::move(result);
+  pending->timer = SetTimer(nullptr, 0, 15, SelectionTimerProc);
+  if (!pending->timer) {
+    pending->result->Success(flutter::EncodableValue(false));
+    return;
+  }
+  selection_correction_ = std::move(pending);
+}
+
+void CALLBACK SmartKeyboardWindowsPlugin::SelectionTimerProc(
+    HWND, UINT, UINT_PTR timer, DWORD) {
+  if (instance_ && instance_->selection_correction_ &&
+      instance_->selection_correction_->timer == timer) {
+    instance_->AdvanceSelectionCorrection();
+  }
+}
+
+void SmartKeyboardWindowsPlugin::FinishSelectionCorrection(bool success) {
+  if (!selection_correction_) return;
+  auto pending = std::move(selection_correction_);
+  KillTimer(nullptr, pending->timer);
+  pending->result->Success(flutter::EncodableValue(success));
+}
+
+void SmartKeyboardWindowsPlugin::AdvanceSelectionCorrection() {
+  auto& pending = *selection_correction_;
+  const ULONGLONG now = GetTickCount64();
+  GUITHREADINFO info{};
+  info.cbSize = sizeof(info);
+  DWORD target_process = 0;
+  const DWORD target_thread = GetWindowThreadProcessId(pending.target, &target_process);
+  if (now >= pending.deadline || GetForegroundWindow() != pending.target ||
+      !target_thread || !GetGUIThreadInfo(target_thread, &info) ||
+      info.hwndFocus != pending.focus) {
+    FinishSelectionCorrection(false);
+    return;
+  }
+  if (now < pending.next_action) return;
+  if (pending.stage == 2) {
+    current_keys_.clear();
+    current_target_window_ = nullptr;
+    current_language_.clear();
+    InvalidateLastToken();
+    FinishSelectionCorrection(true);
+    return;
+  }
+  const bool modifiers_down =
+      ((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU) |
+        GetAsyncKeyState(VK_SHIFT) | GetAsyncKeyState(VK_LWIN) |
+        GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+  if (modifiers_down) return;
+
+  if (pending.stage == 0) {
+    pending.clipboard_sequence = GetClipboardSequenceNumber();
+    std::vector<INPUT> inputs;
+    AddCtrlLetter(inputs, static_cast<WORD>('C'));
+    if (SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT)) !=
+        inputs.size()) {
+      FinishSelectionCorrection(false);
+      return;
+    }
+    pending.stage = 1;
+    pending.deadline = now + 600;
+    return;
   }
 
-  // Copy the current selection without taking focus away from the target app.
-  // The low-level hook ignores these injected keys. The clipboard sequence
-  // check prevents us from accidentally using stale clipboard text when no
-  // selectable text is active.
-  const DWORD clipboard_sequence_before = GetClipboardSequenceNumber();
-  std::vector<INPUT> copy_inputs;
-  AddCtrlLetter(copy_inputs, static_cast<WORD>('C'));
-  const UINT copied_keys = SendInput(
-      static_cast<UINT>(copy_inputs.size()), copy_inputs.data(), sizeof(INPUT));
-  if (copied_keys != copy_inputs.size()) return false;
-
-  DWORD clipboard_sequence_after = clipboard_sequence_before;
-  for (int attempt = 0; attempt < 20; ++attempt) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    clipboard_sequence_after = GetClipboardSequenceNumber();
-    if (clipboard_sequence_after != clipboard_sequence_before) break;
+  const DWORD sequence = GetClipboardSequenceNumber();
+  if (sequence == pending.clipboard_sequence) return;
+  DWORD clipboard_process = 0;
+  GetWindowThreadProcessId(GetClipboardOwner(), &clipboard_process);
+  if (clipboard_process != target_process) {
+    FinishSelectionCorrection(false);
+    return;
   }
-  if (clipboard_sequence_after == clipboard_sequence_before) return false;
-
   std::wstring source;
-  if (!ReadClipboardUnicodeText(&source)) return false;
+  if (!ReadClipboardUnicodeText(&source)) return;
   while (!source.empty() && (source.back() == L'\r' || source.back() == L'\n')) {
     source.pop_back();
   }
-  if (source.empty() || source.size() > 4000) return false;
-
+  if (source.empty() || source.size() > 4000 ||
+      sequence != GetClipboardSequenceNumber()) {
+    FinishSelectionCorrection(false);
+    return;
+  }
   const std::wstring candidate = ContainsArabicText(source)
       ? ConvertArabicTextToEnglish(source)
       : ConvertEnglishTextToArabic(source);
-  if (candidate.empty() || candidate == source) return false;
-
-  // Typing Unicode while the original text is selected replaces only that
-  // selection in Word, browsers, editors and most standard Windows controls.
-  std::vector<INPUT> text_inputs;
-  AddUnicodeText(text_inputs, candidate);
-  if (text_inputs.empty()) return false;
-  const UINT sent = SendInput(
-      static_cast<UINT>(text_inputs.size()), text_inputs.data(), sizeof(INPUT));
-  if (sent != text_inputs.size()) return false;
-
-  current_keys_.clear();
-  current_target_window_ = nullptr;
-  current_language_.clear();
-  InvalidateLastToken();
-  return true;
+  if (candidate.empty() || candidate == source) {
+    FinishSelectionCorrection(false);
+    return;
+  }
+  std::vector<INPUT> inputs;
+  AddUnicodeText(inputs, candidate);
+  if (SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT)) !=
+      inputs.size()) {
+    FinishSelectionCorrection(false);
+    return;
+  }
+  pending.stage = 2;
+  pending.next_action = now + 80;
 }
 
 bool SmartKeyboardWindowsPlugin::ApplyToken(const CapturedToken& token) {

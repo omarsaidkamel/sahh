@@ -55,7 +55,11 @@ class SmartKeyboardWindowsPlugin : public flutter::Plugin {
   bool AcceptSuggestion(int token_id);
   bool RejectSuggestion(int token_id);
   bool FixLastToken();
-  bool FixSelectedText();
+  void FixSelectedText(std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+  void AdvanceSelectionCorrection();
+  void FinishSelectionCorrection(bool success);
+  static void CALLBACK SelectionTimerProc(HWND window, UINT message,
+                                         UINT_PTR timer, DWORD time);
   bool ApplyToken(const CapturedToken& token);
 
   void HandleKeyboardEvent(WPARAM message, const KBDLLHOOKSTRUCT& key);
@@ -75,6 +79,17 @@ class SmartKeyboardWindowsPlugin : public flutter::Plugin {
   static LRESULT CALLBACK KeyboardHookProc(int code, WPARAM wparam, LPARAM lparam);
   static SmartKeyboardWindowsPlugin* instance_;
 
+  struct SelectionCorrection {
+    HWND target = nullptr;
+    HWND focus = nullptr;
+    UINT_PTR timer = 0;
+    ULONGLONG deadline = 0;
+    ULONGLONG next_action = 0;
+    DWORD clipboard_sequence = 0;
+    int stage = 0;
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result;
+  };
+  std::unique_ptr<SelectionCorrection> selection_correction_;
   HHOOK keyboard_hook_ = nullptr;
   std::unique_ptr<flutter::EventSink<flutter::EncodableValue>> event_sink_;
   std::vector<TokenKey> current_keys_;
