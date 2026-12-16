@@ -5,8 +5,10 @@
 #include <X11/extensions/XTest.h>
 #include <flutter_linux/flutter_linux.h>
 #include <gtk/gtk.h>
+#include <gdk/gdkx.h>
 
 #include <cstring>
+#include <memory>
 #include <string>
 
 struct _SmartKeyboardWindowsPlugin {
@@ -175,75 +177,257 @@ bool FakeCtrlKey(Display* display, KeySym symbol) {
   return true;
 }
 
-bool FixSelectedText() {
-  // Wayland intentionally blocks generic applications from globally reading
-  // or injecting keyboard input. Keep Linux/Wayland safe and predictable.
-  if (IsWaylandSession()) return false;
-
-  Display* display = XOpenDisplay(nullptr);
-  if (!display) return false;
-
-  GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-  if (!clipboard) {
-    XCloseDisplay(display);
-    return false;
-  }
-
-  gchar* previous = gtk_clipboard_wait_for_text(clipboard);
-  gtk_clipboard_set_text(clipboard, "", -1);
-  gtk_clipboard_store(clipboard);
-
-  if (!FakeCtrlKey(display, XK_c)) {
-    if (previous) g_free(previous);
-    XCloseDisplay(display);
-    return false;
-  }
-
-  g_usleep(100000);
-  gchar* copied = gtk_clipboard_wait_for_text(clipboard);
-  if (!copied || copied[0] == '\0') {
-    if (previous) {
-      gtk_clipboard_set_text(clipboard, previous, -1);
-      gtk_clipboard_store(clipboard);
-    }
-    if (copied) g_free(copied);
-    if (previous) g_free(previous);
-    XCloseDisplay(display);
-    return false;
-  }
-
-  std::string source(copied);
-  g_free(copied);
-  std::string candidate = ContainsArabic(source)
-      ? ConvertArabicToEnglish(source)
-      : ConvertEnglishToArabic(source);
-
-  if (candidate.empty() || candidate == source) {
-    if (previous) {
-      gtk_clipboard_set_text(clipboard, previous, -1);
-      gtk_clipboard_store(clipboard);
-      g_free(previous);
-    }
-    XCloseDisplay(display);
-    return false;
-  }
-
-  gtk_clipboard_set_text(clipboard, candidate.c_str(), -1);
-  gtk_clipboard_store(clipboard);
-  g_usleep(50000);
-  const bool ok = FakeCtrlKey(display, XK_v);
-  g_usleep(70000);
-
-  // Keep the corrected text in the clipboard intentionally; this mirrors the
-  // behavior on Windows/macOS and makes Ctrl+V immediately reusable.
-  if (previous) g_free(previous);
-  XCloseDisplay(display);
-  return ok;
-}
-
 FlMethodResponse* BoolResponse(bool value) {
   g_autoptr(FlValue) result = fl_value_new_bool(value);
   return FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+}
+
+struct ClipboardPayload {
+  std::string text;
+  bool active = true;
+};
+using ClipboardText = std::shared_ptr<ClipboardPayload>;
+
+struct SelectionCorrection {
+  FlMethodCall* method_call = nullptr;
+  Display* display = nullptr;
+  GtkClipboard* clipboard = nullptr;
+  Window target = None;
+  gchar* previous = nullptr;
+  guint deadline_source = 0;
+  bool clipboard_changed = false;
+  Window owned_clipboard_window = None;
+  ClipboardText clipboard_text;
+  bool finished = false;
+
+  ~SelectionCorrection() {
+    if (previous) g_free(previous);
+    if (display) XCloseDisplay(display);
+    if (method_call) g_object_unref(method_call);
+  }
+};
+
+using Correction = std::shared_ptr<SelectionCorrection>;
+bool correction_in_progress = false;
+
+void Schedule(guint milliseconds, GSourceFunc callback, const Correction& correction) {
+  g_timeout_add_full(G_PRIORITY_DEFAULT, milliseconds, callback,
+                    new Correction(correction), [](gpointer data) {
+                      delete static_cast<Correction*>(data);
+                    });
+}
+
+bool SameTarget(const Correction& correction) {
+  Window focused = None;
+  int revert = 0;
+  XGetInputFocus(correction->display, &focused, &revert);
+  return focused == correction->target;
+}
+
+bool ModifiersReleased(Display* display) {
+  char keys[32];
+  XQueryKeymap(display, keys);
+  for (KeySym symbol : {XK_Control_L, XK_Control_R, XK_Alt_L, XK_Alt_R,
+                        XK_Shift_L, XK_Shift_R, XK_Super_L, XK_Super_R}) {
+    const KeyCode code = XKeysymToKeycode(display, symbol);
+    if (code != 0 && (keys[code / 8] & (1 << (code % 8)))) return false;
+  }
+  return true;
+}
+
+bool OwnsClipboard(const Correction& correction) {
+  if (!correction->clipboard_text || !correction->clipboard_text->active ||
+      correction->owned_clipboard_window == None) return false;
+  const Atom selection = XInternAtom(correction->display, "CLIPBOARD", False);
+  return XGetSelectionOwner(correction->display, selection) ==
+         correction->owned_clipboard_window;
+}
+
+bool SetCorrectionClipboard(const Correction& correction, const std::string& text) {
+  const ClipboardText payload = std::make_shared<ClipboardPayload>();
+  payload->text = text;
+  auto* data = new ClipboardText(payload);
+  GtkTargetList* targets = gtk_target_list_new(nullptr, 0);
+  gtk_target_list_add_text_targets(targets, 0);
+  gint count = 0;
+  GtkTargetEntry* entries = gtk_target_table_new_from_list(targets, &count);
+  const gboolean success = gtk_clipboard_set_with_data(
+      correction->clipboard, entries, count,
+      [](GtkClipboard*, GtkSelectionData* selection, guint, gpointer data) {
+        const ClipboardText& payload = *static_cast<ClipboardText*>(data);
+        gtk_selection_data_set_text(selection, payload->text.c_str(), -1);
+      },
+      [](GtkClipboard*, gpointer data) {
+        std::unique_ptr<ClipboardText> payload(static_cast<ClipboardText*>(data));
+        (*payload)->active = false;
+      }, data);
+  gtk_target_table_free(entries, count);
+  gtk_target_list_unref(targets);
+  if (!success) {
+    delete data;
+    return false;
+  }
+  correction->clipboard_text = payload;
+  correction->clipboard_changed = true;
+  GdkDisplay* display = gtk_clipboard_get_display(correction->clipboard);
+  gdk_display_flush(display);
+  GdkWindow* owner = gdk_selection_owner_get_for_display(display, GDK_SELECTION_CLIPBOARD);
+  // Reject a racing external owner, rather than recording it as ours. A GTK
+  // clear callback also invalidates the token for same-process clipboard writes.
+  correction->owned_clipboard_window =
+      owner && gdk_window_get_window_type(owner) != GDK_WINDOW_FOREIGN
+          ? gdk_x11_window_get_xid(owner) : None;
+  return OwnsClipboard(correction);
+}
+
+void FinishCorrection(const Correction& correction, bool success) {
+  if (correction->finished) return;
+  correction->finished = true;
+  correction_in_progress = false;
+  if (correction->deadline_source != 0) {
+    g_source_remove(correction->deadline_source);
+    correction->deadline_source = 0;
+  }
+  if (!success && correction->clipboard_changed && OwnsClipboard(correction)) {
+    if (correction->previous) {
+      gtk_clipboard_set_text(correction->clipboard, correction->previous, -1);
+    } else {
+      gtk_clipboard_clear(correction->clipboard);
+    }
+  }
+  g_autoptr(FlMethodResponse) response = BoolResponse(success);
+  fl_method_call_respond(correction->method_call, response, nullptr);
+}
+
+gboolean PasteCompleted(gpointer data) {
+  const Correction correction = *static_cast<Correction*>(data);
+  if (!correction->finished) FinishCorrection(correction, true);
+  return G_SOURCE_REMOVE;
+}
+
+gboolean PasteSelection(gpointer data) {
+  const Correction correction = *static_cast<Correction*>(data);
+  if (correction->finished) return G_SOURCE_REMOVE;
+  if (!SameTarget(correction) || !ModifiersReleased(correction->display) ||
+      !OwnsClipboard(correction) || !FakeCtrlKey(correction->display, XK_v)) {
+    FinishCorrection(correction, false);
+  } else {
+    // Keep the GTK loop running so the target can request clipboard contents.
+    Schedule(80, PasteCompleted, correction);
+  }
+  return G_SOURCE_REMOVE;
+}
+
+gboolean RequestCopiedText(gpointer data);
+
+void CopiedTextReady(GtkClipboard* clipboard, const gchar* text, gpointer data) {
+  std::unique_ptr<Correction> request(static_cast<Correction*>(data));
+  const Correction correction = *request;
+  if (correction->finished) return;
+  if (!SameTarget(correction)) {
+    FinishCorrection(correction, false);
+    return;
+  }
+  if (!text || text[0] == '\0') {
+    Schedule(40, RequestCopiedText, correction);
+    return;
+  }
+  const std::string source(text);
+  const std::string candidate = ContainsArabic(source)
+      ? ConvertArabicToEnglish(source) : ConvertEnglishToArabic(source);
+  if (candidate.empty() || candidate == source) {
+    FinishCorrection(correction, false);
+    return;
+  }
+  if (!SetCorrectionClipboard(correction, candidate)) {
+    FinishCorrection(correction, false);
+    return;
+  }
+  Schedule(30, PasteSelection, correction);
+}
+
+gboolean RequestCopiedText(gpointer data) {
+  const Correction correction = *static_cast<Correction*>(data);
+  if (!correction->finished) {
+    gtk_clipboard_request_text(correction->clipboard, CopiedTextReady,
+                               new Correction(correction));
+  }
+  return G_SOURCE_REMOVE;
+}
+
+gboolean CopySelection(gpointer data) {
+  const Correction correction = *static_cast<Correction*>(data);
+  if (correction->finished) return G_SOURCE_REMOVE;
+  if (!SameTarget(correction) || !ModifiersReleased(correction->display) ||
+      !OwnsClipboard(correction) || !FakeCtrlKey(correction->display, XK_c)) {
+    FinishCorrection(correction, false);
+  } else {
+    // In particular, allow SelectionClear to run before asking GTK for text.
+    Schedule(60, RequestCopiedText, correction);
+  }
+  return G_SOURCE_REMOVE;
+}
+
+void PreviousTextReady(GtkClipboard* clipboard, const gchar* text, gpointer data) {
+  std::unique_ptr<Correction> request(static_cast<Correction*>(data));
+  const Correction correction = *request;
+  if (correction->finished) return;
+  if (!SameTarget(correction)) {
+    FinishCorrection(correction, false);
+    return;
+  }
+  correction->previous = g_strdup(text);
+  if (!SetCorrectionClipboard(correction, "")) {
+    FinishCorrection(correction, false);
+    return;
+  }
+  Schedule(20, CopySelection, correction);
+}
+
+gboolean WaitForShortcutRelease(gpointer data) {
+  const Correction correction = *static_cast<Correction*>(data);
+  if (correction->finished) return G_SOURCE_REMOVE;
+  if (!SameTarget(correction)) {
+    FinishCorrection(correction, false);
+  } else if (!ModifiersReleased(correction->display)) {
+    Schedule(15, WaitForShortcutRelease, correction);
+  } else {
+    gtk_clipboard_request_text(correction->clipboard, PreviousTextReady,
+                               new Correction(correction));
+  }
+  return G_SOURCE_REMOVE;
+}
+
+void BeginFixSelectedText(FlMethodCall* method_call) {
+  Display* display = nullptr;
+  if (!correction_in_progress && !IsWaylandSession() &&
+      GDK_IS_X11_DISPLAY(gdk_display_get_default())) display = XOpenDisplay(nullptr);
+  if (!display) {
+    g_autoptr(FlMethodResponse) response = BoolResponse(false);
+    fl_method_call_respond(method_call, response, nullptr);
+    return;
+  }
+  const Correction correction = std::make_shared<SelectionCorrection>();
+  correction->display = display;
+  correction->method_call = FL_METHOD_CALL(g_object_ref(method_call));
+  correction->clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+  int revert = 0;
+  XGetInputFocus(display, &correction->target, &revert);
+  correction_in_progress = true;
+  if (!correction->clipboard || correction->target == None || correction->target == PointerRoot) {
+    FinishCorrection(correction, false);
+    return;
+  }
+  correction->deadline_source = g_timeout_add_full(
+      G_PRIORITY_DEFAULT, 2000, [](gpointer data) -> gboolean {
+        const Correction correction = *static_cast<Correction*>(data);
+        correction->deadline_source = 0;
+        FinishCorrection(correction, false);
+        return G_SOURCE_REMOVE;
+      }, new Correction(correction), [](gpointer data) {
+        delete static_cast<Correction*>(data);
+      });
+  Schedule(15, WaitForShortcutRelease, correction);
 }
 
 void HandleMethodCall(SmartKeyboardWindowsPlugin* self,
@@ -258,7 +442,8 @@ void HandleMethodCall(SmartKeyboardWindowsPlugin* self,
   } else if (strcmp(method, "isMonitoring") == 0) {
     response = BoolResponse(false);
   } else if (strcmp(method, "fixSelectedText") == 0) {
-    response = BoolResponse(FixSelectedText());
+    BeginFixSelectedText(method_call);
+    return;
   } else if (strcmp(method, "fixLastToken") == 0 ||
              strcmp(method, "acceptSuggestion") == 0 ||
              strcmp(method, "rejectSuggestion") == 0) {

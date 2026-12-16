@@ -1,0 +1,6 @@
+Sahh 2.0.2
+- Declare EGL/GLES runtime libraries for clean Linux installation.
+- Correct selected text asynchronously on X11 without blocking GTK's event loop.
+- Wait for shortcut modifiers to be released and cancel if the focused window changes.
+- Guard clipboard writes and paste against independent clipboard updates.
+- Gate releases on separate Windows and clean Linux packaged-runtime tests without the Flutter SDK.

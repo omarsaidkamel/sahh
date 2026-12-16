@@ -32,10 +32,13 @@ Run Flutter commands from `sahh/` with Flutter 3.47.1:
 
 Run from the repository root after building:
 
-- Native Linux regression: `bash scripts/test-linux-native.sh`
+- Native Linux regression (requires Xvfb): `bash scripts/test-linux-native.sh`
 - Linux packaging: `bash scripts/package-linux.sh`
 - Windows packaging: `powershell -File scripts/package-windows.ps1`
 
 ## Constraints
 
 Arabic RTL is first-class. Conversion runs locally. Never commit settings/history or build caches. Linux selected-text correction requires X11; do not promise global keyboard injection on Wayland. Keep licenses in distributions. Version tags must match pubspec.yaml. Both platform builds must pass before publishing a release. Run native checks after changing the vendored hotkey patch.
+
+- Clean packaged Linux runtime: `bash scripts/test-linux-runtime.sh dist runtime-results/linux 22.04`
+- Published Windows runtime: `powershell -File scripts/test-windows-runtime.ps1 -Tag v2.0.2`

@@ -5,14 +5,11 @@ on:
     inputs:
       release_tag:
         description: Published release to test
-        default: v2.0.1
+        default: v2.0.2
         required: true
         type: string
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/clean-runtime.yml
-      - scripts/test-windows-runtime.ps1
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -28,7 +25,7 @@ jobs:
       - name: Run published Windows binary without installing Flutter
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ inputs.release_tag || 'v2.0.1' }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: ./scripts/test-windows-runtime.ps1 -Tag $env:RELEASE_TAG
       - uses: actions/upload-artifact@v4
         if: always()
@@ -39,3 +36,28 @@ jobs:
             runtime-results/windows/*.log
             runtime-results/windows/*.png
           if-no-files-found: error
+
+  linux-runtime:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['22.04', '24.04']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download and verify published Linux packages
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: python3 scripts/download-linux-release.py "$RELEASE_TAG" dist
+      - name: Test published DEB and portable app without Flutter or network
+        env:
+          UBUNTU_VERSION: ${{ matrix.ubuntu }}
+        run: bash scripts/test-linux-runtime.sh dist runtime-results/linux "$UBUNTU_VERSION"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Linux-runtime-evidence-${{ matrix.ubuntu }}
+          path: runtime-results/linux/

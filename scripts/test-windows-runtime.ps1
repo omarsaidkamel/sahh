@@ -46,6 +46,7 @@ public static class RuntimeWindows {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr handle, out uint processId);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr handle);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr handle, out Rect rectangle);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr handle, uint message, IntPtr wparam, IntPtr lparam, uint flags, uint timeout, out IntPtr result);
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
 }
 '@
@@ -130,6 +131,20 @@ try {
     } finally { $graphics.Dispose(); $bitmap.Dispose() }
     $element = [Windows.Automation.AutomationElement]::FromHandle($script:runtimeWindow)
     $nodes = $element.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+    # Flutter enables its semantic tree after an MSAA query; query the native view
+    # and allow the resulting Dart frame to arrive before collecting UIA nodes.
+    foreach ($node in $nodes) {
+        $nativeHandle = $node.Current.NativeWindowHandle
+        if ($nativeHandle -ne 0) {
+            $ignored = [IntPtr]::Zero
+            [RuntimeWindows]::SendMessageTimeout([IntPtr]$nativeHandle, 0x003D, [IntPtr]::Zero, [IntPtr](-4), 2, 2000, [ref]$ignored) | Out-Null
+        }
+    }
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        Start-Sleep -Milliseconds 250
+        $nodes = $element.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+        if ($nodes.Count -gt 2) { break }
+    }
     $nodes | ForEach-Object { [ordered]@{ name = $_.Current.Name; type = $_.Current.ControlType.ProgrammaticName } } | ConvertTo-Json -Depth 5 | Set-Content "$OutputDirectory/accessibility.json"
     Write-Host ('Accessible controls: ' + (($nodes | ForEach-Object { $_.Current.Name }) | ConvertTo-Json -Compress))
     $startup = "$profile/Local/Sahh/startup.log"

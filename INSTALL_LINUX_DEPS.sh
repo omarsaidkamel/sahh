@@ -9,4 +9,4 @@ sudo apt-get update
 sudo apt-get install -y \
   clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
   libkeybinder-3.0-dev libayatana-appindicator3-dev libnotify-dev \
-  libx11-dev libxtst-dev
+  libx11-dev libxtst-dev libegl1 libgles2

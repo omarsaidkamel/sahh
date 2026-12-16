@@ -47,7 +47,7 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Maintainer: Omar Said Kamel <75030145+omarsaidkamel@users.noreply.github.com>
-Depends: libgtk-3-0, libkeybinder-3.0-0, libayatana-appindicator3-1, libnotify4, libx11-6, libxtst6, libstdc++6, libc6 (>= 2.35)
+Depends: libegl1, libgles2, libgtk-3-0, libkeybinder-3.0-0, libayatana-appindicator3-1, libnotify4, libx11-6, libxtst6, libstdc++6, libc6 (>= 2.35)
 Description: Arabic and English keyboard layout correction assistant
  Local desktop utility with manual conversion and X11 selected-text correction.
 EOF

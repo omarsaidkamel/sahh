@@ -1,7 +1,7 @@
 name: smart_language
 description: Arabic-first cross-platform desktop keyboard layout correction assistant.
 publish_to: 'none'
-version: 2.0.1+21
+version: 2.0.2+22
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

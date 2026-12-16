@@ -4,7 +4,7 @@
 
 ## التحميل والاستخدام
 
-حمّل الملفات من [آخر إصدار على GitHub](https://github.com/omarsaidkamel/sahh/releases/latest). الإصدار **2.0.1** متاح الآن. لا تحتاج Flutter لتشغيل النسخ الجاهزة.
+حمّل الملفات من [آخر إصدار على GitHub](https://github.com/omarsaidkamel/sahh/releases/latest). الإصدار **2.0.2** متاح الآن. لا تحتاج Flutter لتشغيل النسخ الجاهزة.
 
 | النظام | الملف | التشغيل |
 |---|---|---|
@@ -13,18 +13,18 @@
 | Linux متوافق — x64 | `Sahh-…-linux-x64.tar.gz` | فك الضغط وشغّل `./Sahh/smart_language` بعد تثبيت مكتبات التشغيل. |
 
 ```bash
-sudo apt install ./Sahh-2.0.1-linux-amd64.deb
+sudo apt install ./Sahh-2.0.2-linux-amd64.deb
 ```
 
 لحزمة Linux المضغوطة على Ubuntu/Debian:
 
 ```bash
-sudo apt install libgtk-3-0 libkeybinder-3.0-0 libayatana-appindicator3-1 libnotify4 libx11-6 libxtst6
+sudo apt install libegl1 libgles2 libgtk-3-0 libkeybinder-3.0-0 libayatana-appindicator3-1 libnotify4 libx11-6 libxtst6
 ```
 
 تتوفر بصمات الملفات في `SHA256SUMS.txt`. نسخة Windows غير موقعة رقميًا حاليًا، وقد يعرض النظام تحذيرًا من ناشر غير معروف.
 
-روابط الإصدار 2.0.1: [Windows ZIP](https://github.com/omarsaidkamel/sahh/releases/download/v2.0.1/Sahh-2.0.1-windows-x64.zip) · [Linux DEB](https://github.com/omarsaidkamel/sahh/releases/download/v2.0.1/Sahh-2.0.1-linux-amd64.deb) · [Linux tar.gz](https://github.com/omarsaidkamel/sahh/releases/download/v2.0.1/Sahh-2.0.1-linux-x64.tar.gz).
+روابط الإصدار 2.0.2: [Windows ZIP](https://github.com/omarsaidkamel/sahh/releases/download/v2.0.2/Sahh-2.0.2-windows-x64.zip) · [Linux DEB](https://github.com/omarsaidkamel/sahh/releases/download/v2.0.2/Sahh-2.0.2-linux-amd64.deb) · [Linux tar.gz](https://github.com/omarsaidkamel/sahh/releases/download/v2.0.2/Sahh-2.0.2-linux-x64.tar.gz).
 
 ## المزايا والاختصارات
 
@@ -59,7 +59,7 @@ flutter build linux --release --no-pub
 
 مرحب بالتبليغ عن الأخطاء وطلبات التحسين وPull Requests. اذكر نظام التشغيل وإصدار التطبيق، وعلى Linux اذكر X11 أو Wayland. شغّل التحليل والاختبارات قبل إرسال التغيير.
 
-يدير [سير عمل الإصدارات](.github/workflows/desktop-release.yml) فحص الكود وبناء المنصتين. نشر وسم مطابق للإصدار مثل `v2.0.1` ينشئ ملفات التحميل بعد نجاح البناءين. راجع [دليل النشر](docs/PUBLISHING.md).
+يدير [سير عمل الإصدارات](.github/workflows/desktop-release.yml) فحص الكود وبناء المنصتين. نشر وسم مطابق للإصدار مثل `v2.0.2` ينشئ ملفات التحميل بعد نجاح البناءين. راجع [دليل النشر](docs/PUBLISHING.md).
 
 ## الترخيص
 

@@ -18,3 +18,7 @@ dist/
 .env.*
 *.pem
 *.key
+
+runtime-results/
+**/__pycache__/
+**/*.pyc
