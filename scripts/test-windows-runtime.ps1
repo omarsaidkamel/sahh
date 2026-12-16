@@ -1,6 +1,7 @@
 param(
     [ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+$')]
     [string]$Tag = 'v2.0.1',
+    [string]$ArchivePath,
     [string]$OutputDirectory = (Join-Path $PWD 'runtime-results/windows')
 )
 $ErrorActionPreference = 'Stop'
@@ -9,15 +10,23 @@ $OutputDirectory = (Resolve-Path $OutputDirectory).Path
 if (Get-Command flutter, dart -ErrorAction SilentlyContinue) {
     throw 'Runtime test machine must not have Flutter or Dart on PATH'
 }
-$version = $Tag.Substring(1)
-$asset = "Sahh-$version-windows-x64.zip"
-$base = "https://github.com/omarsaidkamel/sahh/releases/download/$Tag"
-$zip = Join-Path $OutputDirectory $asset
-Invoke-WebRequest "$base/$asset" -OutFile $zip
-Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile "$OutputDirectory/SHA256SUMS.txt"
-$expected = (Get-Content "$OutputDirectory/SHA256SUMS.txt" | Where-Object { $_.EndsWith($asset) }).Split(' ', [StringSplitOptions]::RemoveEmptyEntries)[0]
-if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
-    throw 'Published Windows ZIP checksum mismatch'
+$checksumVerified = $false
+if ($ArchivePath) {
+    $zip = (Resolve-Path $ArchivePath).Path
+    if ((Split-Path $zip -Leaf) -notmatch '^Sahh-([0-9]+\.[0-9]+\.[0-9]+)-windows-x64\.zip$') { throw 'Invalid archive name' }
+    $Tag = "v$($Matches[1])"
+} else {
+    $version = $Tag.Substring(1)
+    $asset = "Sahh-$version-windows-x64.zip"
+    $base = "https://github.com/omarsaidkamel/sahh/releases/download/$Tag"
+    $zip = Join-Path $OutputDirectory $asset
+    Invoke-WebRequest "$base/$asset" -OutFile $zip
+    Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile "$OutputDirectory/SHA256SUMS.txt"
+    $expected = (Get-Content "$OutputDirectory/SHA256SUMS.txt" | Where-Object { $_.EndsWith($asset) }).Split(' ', [StringSplitOptions]::RemoveEmptyEntries)[0]
+    if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+        throw 'Published Windows ZIP checksum mismatch'
+    }
+    $checksumVerified = $true
 }
 $install = Join-Path $OutputDirectory 'extracted'
 Expand-Archive $zip -DestinationPath $install -Force
@@ -44,7 +53,8 @@ $report = [ordered]@{
     tag = $Tag
     os = [Environment]::OSVersion.VersionString
     sdkInstalledByTest = $false
-    checksumVerified = $true
+    publishedChecksumVerified = $checksumVerified
+    archiveSha256 = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     executable = (Join-Path $app 'smart_language.exe')
     started = $false
     firstFrameWindowVisible = $false
@@ -121,6 +131,7 @@ try {
     $element = [Windows.Automation.AutomationElement]::FromHandle($script:runtimeWindow)
     $nodes = $element.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
     $nodes | ForEach-Object { [ordered]@{ name = $_.Current.Name; type = $_.Current.ControlType.ProgrammaticName } } | ConvertTo-Json -Depth 5 | Set-Content "$OutputDirectory/accessibility.json"
+    Write-Host ('Accessible controls: ' + (($nodes | ForEach-Object { $_.Current.Name }) | ConvertTo-Json -Compress))
     $startup = "$profile/Local/Sahh/startup.log"
     if (Test-Path $startup) {
         Copy-Item $startup "$OutputDirectory/startup.log"
@@ -139,4 +150,5 @@ try {
         $process.Dispose()
     }
     $report | ConvertTo-Json -Depth 6 | Set-Content "$OutputDirectory/report.json"
+    Write-Host ($report | ConvertTo-Json -Depth 6 -Compress)
 }
