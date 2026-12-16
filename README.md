@@ -4,7 +4,7 @@
 
 ## التحميل والاستخدام
 
-حمّل الملفات من [آخر إصدار على GitHub](https://github.com/omarsaidkamel/sahh/releases/latest) بعد نشر الإصدار الأول. لا تحتاج Flutter لتشغيل النسخ الجاهزة.
+حمّل الملفات من [آخر إصدار على GitHub](https://github.com/omarsaidkamel/sahh/releases/latest). الإصدار **2.0.1** متاح الآن. لا تحتاج Flutter لتشغيل النسخ الجاهزة.
 
 | النظام | الملف | التشغيل |
 |---|---|---|
@@ -23,6 +23,8 @@ sudo apt install libgtk-3-0 libkeybinder-3.0-0 libayatana-appindicator3-1 libnot
 ```
 
 تتوفر بصمات الملفات في `SHA256SUMS.txt`. نسخة Windows غير موقعة رقميًا حاليًا، وقد يعرض النظام تحذيرًا من ناشر غير معروف.
+
+روابط الإصدار 2.0.1: [Windows ZIP](https://github.com/omarsaidkamel/sahh/releases/download/v2.0.1/Sahh-2.0.1-windows-x64.zip) · [Linux DEB](https://github.com/omarsaidkamel/sahh/releases/download/v2.0.1/Sahh-2.0.1-linux-amd64.deb) · [Linux tar.gz](https://github.com/omarsaidkamel/sahh/releases/download/v2.0.1/Sahh-2.0.1-linux-x64.tar.gz).
 
 ## المزايا والاختصارات
 

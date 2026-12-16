@@ -1,29 +1,36 @@
-# Verification — 2026-12-15
+# Release verification — 2026-12-16
 
-## Passed locally
+## Published
 
-- Flutter 3.47.1 / Dart 3.13.1; lockfile installation with `--enforce-lockfile`.
-- `dart format --output=none --set-exit-if-changed lib/main.dart`.
-- `flutter analyze --no-pub`: no issues.
-- `flutter test --no-pub`: 3 layout conversion tests passed.
-- Native Linux regression: original hotkey plugin fails compilation for uninitialized identifiers; patched plugin compiles and passes stale-callback, repeated-unregister and Space-alias checks.
-- `flutter build linux --release --no-pub`: succeeded after the final native changes.
-- Linux debug startup and hot reload succeeded. The initial Space shortcut binding failures disappeared after normalizing the keypad alias.
-- Linux tar.gz and DEB generated successfully; inspected executable, Flutter library, assets, NOTICES.Z, desktop entry, symlink and included licenses.
-- Workflow YAML, read-only build permission and dependent release job checked; shell scripts pass `bash -n`.
-- Targeted source scan found no private key headers, GitHub token patterns or AWS access-key patterns. This is not a comprehensive security audit.
+- Public source: https://github.com/omarsaidkamel/sahh
+- Release: https://github.com/omarsaidkamel/sahh/releases/tag/v2.0.1
+- Verified release build: https://github.com/omarsaidkamel/sahh/actions/runs/49653614164
+- Release tag points to source commit `3a948c13711770f580f1996e611861323a75057a`.
+- MIT license approved by the owner; caches and local state excluded.
 
-## Environment and limits
+## Passed
 
-Local Linux compilation used Ubuntu's installed Clang 21 and temporarily extracted official dependency packages. No system packages were installed. Public Linux binaries must be built on the workflow's Ubuntu 22.04 runner before claiming compatibility with Ubuntu 22.04; local validation binaries were not published.
+- Flutter 3.47.1 / Dart 3.13.1 lockfile installation, analysis and all 3 layout-conversion tests on both Windows Server 2022 and Ubuntu 22.04 GitHub runners.
+- Native Windows and Linux release builds, platform packaging and public release publication.
+- Native Linux regression tests for stale callbacks, repeated unregister and the physical-Space mapping.
+- Local Linux debug startup and hot reload; the initial Space binding failures disappeared after fixing its alias.
+- Formatting check for the modified Dart entry point.
+- Public downloads of all 3 application packages and SHA256SUMS.txt succeeded. Computed SHA-256 digests match GitHub asset digests and the published checksum manifest.
+- Windows ZIP integrity verified; executable, Flutter DLL, Microsoft CRT DLLs, ICU data, Flutter assets and license notices present.
+- Linux tar integrity and executable/engine/assets/license contents verified.
+- Published DEB inspected for executable, desktop entry and launcher symlink.
+- All 92 initial public source files were compared byte-for-byte with the prepared local tree.
+- Shell syntax and workflow release gating checked; targeted scan found no private key headers, GitHub token patterns or AWS access-key patterns. This is not a comprehensive security audit.
 
-Windows native compilation, PowerShell packaging and a clean Windows install have not been executed. GitHub-hosted workflows have not run. GitHub repository creation and release publication are blocked on browser sign-in. Existing connector access supports code edits but does not expose repository creation.
+## Not verified
 
-No end-to-end verification of correcting text in another application or clean-system DEB installation was performed. Legacy AppIndicator deprecation warnings remain. Windows builds are unsigned. macOS is not part of this release pipeline.
+- Interactive application behavior and clean installation on a physical Windows machine.
+- Clean-system DEB installation and text replacement inside third-party applications.
+- Distribution-specific desktop integration beyond the tested Linux startup.
 
-## Before public release
+## Remaining limitations
 
-1. Sign into GitHub, create the public repository and upload this clean source.
-2. Build Windows and Linux using the workflow and confirm all release assets exist.
-3. Check the packaged downloads on clean Windows and Linux systems, including the X11 selected-text shortcut and manual conversion.
-4. Recommended: sign Windows binaries when a signing certificate is available.
+- Windows binaries are unsigned; signing is recommended.
+- Linux automatic monitoring is unavailable. X11 supports selected-text correction; Wayland restricts global keyboard operations and supports the manual converter.
+- Legacy AppIndicator deprecation warnings remain.
+- macOS source is retained, but there is no macOS release in this pipeline.

@@ -13,4 +13,4 @@ Keep caches and local configuration private. Preserve existing correction behavi
 - [x] Add MIT license, source ignores, user download instructions and build documentation.
 - [x] Add root Actions workflow and packaging scripts with version/license checks and complete-release gating.
 - [x] Verify analysis, existing unit tests, Linux native build and packaging; record environment-dependent limitations. See ../../VERIFICATION.md.
-- [ ] Create public repository, publish source, build both platforms and verify release downloads. Requires browser GitHub sign-in for repository creation.
+- [x] Create public repository, publish source, build both platforms and verify all public release downloads and checksums. See ../../VERIFICATION.md.
