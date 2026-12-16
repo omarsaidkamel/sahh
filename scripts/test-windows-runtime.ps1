@@ -100,7 +100,7 @@ try {
         if ($module.path -notlike "$appPrefix*" -and $module.path -notlike "$env:SystemRoot\*") {
             throw "Unexpected external runtime dependency: $($module.path)"
         }
-        if ($module.name -match '^(msvcp|vcruntime|concrt)' -and $module.path -notlike "$appPrefix*") {
+        if ($module.name -match '^(msvcp[0-9]|vcruntime[0-9]|concrt[0-9])' -and $module.path -notlike "$appPrefix*") {
             throw "Visual C++ DLL was borrowed from the test machine: $($module.path)"
         }
     }
