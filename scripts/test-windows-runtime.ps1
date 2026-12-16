@@ -150,10 +150,11 @@ try {
     Add-Type -Path (Join-Path $PSScriptRoot '../test/runtime/windows/SelectionTarget.cs')
     try {
         [SelectionTarget]::Start()
+        Write-Host ('Windows target preflight: ' + [SelectionTarget]::PrepareAndDiagnose())
         [SelectionTarget]::Correct()
         $deadline = [DateTime]::UtcNow.AddSeconds(10)
         while ([SelectionTarget]::Text() -ne 'السلام عليكم' -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100 }
-        if ([SelectionTarget]::Text() -ne 'السلام عليكم') { throw "External English-to-Arabic correction failed: $([SelectionTarget]::Text())" }
+        if ([SelectionTarget]::Text() -ne 'السلام عليكم') { throw "External English-to-Arabic correction failed: $([SelectionTarget]::Text()); $([SelectionTarget]::Diagnose())" }
         [SelectionTarget]::SelectAll()
         [SelectionTarget]::Correct()
         $deadline = [DateTime]::UtcNow.AddSeconds(10)

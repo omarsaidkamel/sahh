@@ -32,6 +32,15 @@ public static class SelectionTarget {
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr handle, IntPtr processId);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint first, uint second, bool attach);
     [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr handle);
+    [DllImport("user32.dll")] private static extern IntPtr GetFocus();
+    [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] private static extern bool OpenClipboard(IntPtr handle);
+    [DllImport("user32.dll")] private static extern bool CloseClipboard();
+    [DllImport("user32.dll")] private static extern IntPtr GetClipboardData(uint format);
+    [DllImport("kernel32.dll")] private static extern IntPtr GlobalLock(IntPtr handle);
+    [DllImport("kernel32.dll")] private static extern bool GlobalUnlock(IntPtr handle);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool RegisterHotKey(IntPtr handle, int id, uint modifiers, uint key);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr handle, int id);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetMessage(out Message message, IntPtr handle, uint min, uint max);
     [DllImport("user32.dll")] private static extern bool TranslateMessage(ref Message message);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr DispatchMessage(ref Message message);
@@ -53,6 +62,8 @@ public static class SelectionTarget {
                 bool attached = foregroundThread != 0 && foregroundThread != threadId && AttachThreadInput(threadId, foregroundThread, true);
                 try { SetForegroundWindow(window); SetFocus(edit); }
                 finally { if (attached) AttachThreadInput(threadId, foregroundThread, false); }
+                SetFocus(edit);
+                if (GetFocus() != edit) throw new Exception("Runtime EDIT control did not receive keyboard focus");
                 SendMessage(edit, 0x00B1, IntPtr.Zero, new IntPtr(-1));
                 ready.Set();
                 Message message;
@@ -83,6 +94,32 @@ public static class SelectionTarget {
 
     public static void SelectAll() { SendMessage(edit, 0x00B1, IntPtr.Zero, new IntPtr(-1)); }
     public static void ClearSelection() { SendMessage(edit, 0x00B1, new IntPtr(-1), new IntPtr(-1)); }
+    public static string ClipboardText() {
+        if (!OpenClipboard(IntPtr.Zero)) return "<clipboard busy>";
+        try {
+            IntPtr memory = GetClipboardData(13);
+            if (memory == IntPtr.Zero) return "<no Unicode text>";
+            IntPtr data = GlobalLock(memory);
+            if (data == IntPtr.Zero) return "<cannot lock text>";
+            try { return Marshal.PtrToStringUni(data); }
+            finally { GlobalUnlock(memory); }
+        } finally { CloseClipboard(); }
+    }
+    public static string PrepareAndDiagnose() {
+        SetWindowText(edit, "Sahh test sentinel");
+        SelectAll();
+        SendMessage(edit, 0x0301, IntPtr.Zero, IntPtr.Zero);
+        string clipboard = ClipboardText();
+        SetWindowText(edit, "hgsghl ugd;l");
+        SelectAll();
+        bool registered = RegisterHotKey(IntPtr.Zero, 0x6011, 3, 0x20);
+        int error = Marshal.GetLastWin32Error();
+        if (registered) UnregisterHotKey(IntPtr.Zero, 0x6011);
+        return "copyProbe=" + clipboard + "; chordWasAvailable=" + registered + "; probeError=" + error + "; foreground=" + (GetForegroundWindow() == window) + "; selection=" + SendMessage(edit, 0x00B0, IntPtr.Zero, IntPtr.Zero);
+    }
+    public static string Diagnose() {
+        return "foreground=" + (GetForegroundWindow() == window) + "; clipboardSequence=" + GetClipboardSequenceNumber() + "; clipboard=" + ClipboardText() + "; selection=" + SendMessage(edit, 0x00B0, IntPtr.Zero, IntPtr.Zero);
+    }
     public static void Correct() {
         keybd_event(0x11, 0, 0, UIntPtr.Zero);
         keybd_event(0x12, 0, 0, UIntPtr.Zero);

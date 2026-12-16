@@ -8,6 +8,11 @@ on:
         default: v2.0.2
         required: true
         type: string
+      platform:
+        description: Platforms to verify
+        type: choice
+        default: all
+        options: [all, windows, linux]
   release:
     types: [published]
 
@@ -16,6 +21,7 @@ permissions:
 
 jobs:
   windows-runtime:
+    if: inputs.platform != 'linux'
     runs-on: windows-2022
     timeout-minutes: 10
     steps:
@@ -38,6 +44,7 @@ jobs:
           if-no-files-found: error
 
   linux-runtime:
+    if: inputs.platform != 'windows'
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     strategy:
