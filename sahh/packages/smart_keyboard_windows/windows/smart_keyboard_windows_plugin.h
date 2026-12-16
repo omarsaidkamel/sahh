@@ -84,9 +84,9 @@ class SmartKeyboardWindowsPlugin : public flutter::Plugin {
     HWND focus = nullptr;
     UINT_PTR timer = 0;
     ULONGLONG deadline = 0;
-    ULONGLONG next_action = 0;
     DWORD clipboard_sequence = 0;
     int stage = 0;
+    bool cancelled = false;
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result;
   };
   std::unique_ptr<SelectionCorrection> selection_correction_;

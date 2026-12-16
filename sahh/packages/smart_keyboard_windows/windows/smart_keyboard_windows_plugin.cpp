@@ -500,6 +500,9 @@ void SmartKeyboardWindowsPlugin::HandleKeyboardEvent(
 
   const DWORD vk = key.vkCode;
   if (IsModifierKey(vk)) return;
+  // Real navigation/typing can change a selection without changing its HWND.
+  // Invalidate the pending operation before injecting any replacement.
+  if (selection_correction_) selection_correction_->cancelled = true;
 
   const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
   const bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
@@ -824,19 +827,11 @@ void SmartKeyboardWindowsPlugin::AdvanceSelectionCorrection() {
   info.cbSize = sizeof(info);
   DWORD target_process = 0;
   const DWORD target_thread = GetWindowThreadProcessId(pending.target, &target_process);
-  if (now >= pending.deadline || GetForegroundWindow() != pending.target ||
+  if (pending.cancelled || now >= pending.deadline ||
+      GetForegroundWindow() != pending.target ||
       !target_thread || !GetGUIThreadInfo(target_thread, &info) ||
       info.hwndFocus != pending.focus) {
     FinishSelectionCorrection(false);
-    return;
-  }
-  if (now < pending.next_action) return;
-  if (pending.stage == 2) {
-    current_keys_.clear();
-    current_target_window_ = nullptr;
-    current_language_.clear();
-    InvalidateLastToken();
-    FinishSelectionCorrection(true);
     return;
   }
   const bool modifiers_down =
@@ -891,8 +886,11 @@ void SmartKeyboardWindowsPlugin::AdvanceSelectionCorrection() {
     FinishSelectionCorrection(false);
     return;
   }
-  pending.stage = 2;
-  pending.next_action = now + 80;
+  current_keys_.clear();
+  current_target_window_ = nullptr;
+  current_language_.clear();
+  InvalidateLastToken();
+  FinishSelectionCorrection(true);
 }
 
 bool SmartKeyboardWindowsPlugin::ApplyToken(const CapturedToken& token) {

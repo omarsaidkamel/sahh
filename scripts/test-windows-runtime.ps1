@@ -161,9 +161,11 @@ try {
         while ([SelectionTarget]::Text() -ne 'hgsghl ugd;l' -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100 }
         if ([SelectionTarget]::Text() -ne 'hgsghl ugd;l') { throw 'External Arabic-to-English correction failed' }
         [SelectionTarget]::ClearSelection()
+        $clipboardBeforeEmptySelection = [SelectionTarget]::ClipboardText()
         [SelectionTarget]::Correct()
         Start-Sleep -Seconds 1
         if ([SelectionTarget]::Text() -ne 'hgsghl ugd;l') { throw 'A shortcut without selection changed external text' }
+        if ([SelectionTarget]::ClipboardText() -ne $clipboardBeforeEmptySelection) { throw 'A shortcut without selection changed the clipboard' }
         $report.selectedTextCorrectionBothDirections = $true
         $report.emptySelectionSafe = $true
     } finally { [SelectionTarget]::Stop() }
