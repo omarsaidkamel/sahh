@@ -111,7 +111,7 @@ try {
         if ($module.path -notlike "$appPrefix*" -and $module.path -notlike "$env:SystemRoot\*") {
             throw "Unexpected external runtime dependency: $($module.path)"
         }
-        if ($module.name -match '^(msvcp[0-9]|vcruntime[0-9]|concrt[0-9])' -and $module.path -notlike "$appPrefix*") {
+        if ($module.name -match '^(msvcp[0-9]|vcruntime[0-9]|concrt[0-9])' -and $module.name -notin @('msvcp_win.dll', 'msvcp110_win.dll') -and $module.path -notlike "$appPrefix*") {
             throw "Visual C++ DLL was borrowed from the test machine: $($module.path)"
         }
     }
@@ -147,6 +147,25 @@ try {
     }
     $nodes | ForEach-Object { [ordered]@{ name = $_.Current.Name; type = $_.Current.ControlType.ProgrammaticName } } | ConvertTo-Json -Depth 5 | Set-Content "$OutputDirectory/accessibility.json"
     Write-Host ('Accessible controls: ' + (($nodes | ForEach-Object { $_.Current.Name }) | ConvertTo-Json -Compress))
+    Add-Type -Path (Join-Path $PSScriptRoot '../test/runtime/windows/SelectionTarget.cs')
+    try {
+        [SelectionTarget]::Start()
+        [SelectionTarget]::Correct()
+        $deadline = [DateTime]::UtcNow.AddSeconds(10)
+        while ([SelectionTarget]::Text() -ne 'السلام عليكم' -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100 }
+        if ([SelectionTarget]::Text() -ne 'السلام عليكم') { throw "External English-to-Arabic correction failed: $([SelectionTarget]::Text())" }
+        [SelectionTarget]::SelectAll()
+        [SelectionTarget]::Correct()
+        $deadline = [DateTime]::UtcNow.AddSeconds(10)
+        while ([SelectionTarget]::Text() -ne 'hgsghl ugd;l' -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100 }
+        if ([SelectionTarget]::Text() -ne 'hgsghl ugd;l') { throw 'External Arabic-to-English correction failed' }
+        [SelectionTarget]::ClearSelection()
+        [SelectionTarget]::Correct()
+        Start-Sleep -Seconds 1
+        if ([SelectionTarget]::Text() -ne 'hgsghl ugd;l') { throw 'A shortcut without selection changed external text' }
+        $report.selectedTextCorrectionBothDirections = $true
+        $report.emptySelectionSafe = $true
+    } finally { [SelectionTarget]::Stop() }
     $startup = "$profile/Local/Sahh/startup.log"
     if (Test-Path $startup) {
         Copy-Item $startup "$OutputDirectory/startup.log"
