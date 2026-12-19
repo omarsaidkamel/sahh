@@ -1,5 +1,30 @@
 # صَحِّح — Sahh
 
+<p align="center"><img src="Sahh_Icon.png" width="112" alt="Sahh application icon"></p>
+
+**Fix Arabic/English text typed with the wrong keyboard layout — locally on your desktop.**
+
+[Download](https://github.com/omarsaidkamel/sahh/releases/latest) · [Source build](#البناء-من-المصدر) · [Release guide](docs/PUBLISHING.md)
+
+## Quick example | مثال سريع
+
+| Typed with the wrong layout | Corrected text |
+| --- | --- |
+| `hgsghl ugd;l` | السلام عليكم |
+
+For a first try, open the manual converter with a short sample sentence. On supported Windows and Linux/X11 sessions, select text and use **Ctrl + Alt + Space**. Windows also supports **Ctrl + Shift + Space** for the last-word/suggestion action. The platform details and privacy behavior are documented below.
+
+### Developer map
+
+- [`sahh/lib/`](sahh/lib/): Flutter desktop UI and application logic.
+- [`sahh/test/`](sahh/test/): Dart/Flutter tests.
+- [`sahh/packages/`](sahh/packages/): platform integration packages.
+- [`docs/`](docs/): verification and release documentation.
+
+The image above is the application's existing icon, not a screenshot. This documentation update did not rerun the release tests; the linked reports retain their original scope.
+
+---
+
 تطبيق سطح مكتب لتصحيح النص المكتوب بتخطيط لوحة مفاتيح خاطئ بين العربية والإنجليزية. مثال: `hgsghl ugd;l` ← `السلام عليكم`.
 
 ## التحميل والاستخدام
